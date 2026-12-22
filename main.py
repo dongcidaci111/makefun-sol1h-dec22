@@ -33,6 +33,9 @@ VOL_PENALTY = 2.5          # score -= VOL_PENALTY * hourly volatility
 STOP_LOSS = 0.93           # sell below 93% of cost
 SLIPPAGE_BPS = 800         # generous bound; hourly memecoin bars move fast
 MIN_NOTIONAL = 1_000_000   # 1 USDC in quote units
+GUARDRAIL_MIN_TRADES = 8   # trades required to stay eligible
+GUARDRAIL_START_SEQ = 40   # bar from which the fallback may fire
+GUARDRAIL_WEIGHT = 0.10    # modest fallback position size
 
 closes = {}                # symbol -> list of close prices (scaled ints)
 orders_sent = 0            # rough trade counter for the guardrail fallback
@@ -153,10 +156,11 @@ def on_batch(state, batch):
     # Guardrail fallback: at least 8 trades are required.  If the market
     # never offered a hurdle-clearing name, take one modest position in the
     # strongest symbol late in the window rather than sit out entirely.
-    if trading_seq >= 40 and orders_sent + len(orders) < 8 and board:
+    if (trading_seq >= GUARDRAIL_START_SEQ
+            and orders_sent + len(orders) < GUARDRAIL_MIN_TRADES and board):
         best = board[0][1]
         if best not in state.positions and not orders:
-            order = buy_order(state, best, 0.10)
+            order = buy_order(state, best, GUARDRAIL_WEIGHT)
             if order:
                 orders.append(order)
 
