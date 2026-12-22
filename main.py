@@ -36,6 +36,8 @@ MIN_NOTIONAL = 1_000_000   # 1 USDC in quote units
 GUARDRAIL_MIN_TRADES = 8   # trades required to stay eligible
 GUARDRAIL_START_SEQ = 40   # bar from which the fallback may fire
 GUARDRAIL_WEIGHT = 0.10    # modest fallback position size
+CASH_HEAVY_RATIO = 0.35    # cash/equity above this triggers a prompt refill
+MAX_ORDERS_PER_BATCH = 16  # hard cap on orders returned per batch
 
 closes = {}                # symbol -> list of close prices (scaled ints)
 orders_sent = 0            # rough trade counter for the guardrail fallback
@@ -131,7 +133,7 @@ def on_batch(state, batch):
     rotation_bar = trading_seq % REBALANCE_EVERY == 0
     # If a rotation sold names last bar, cash is now free: refill promptly
     # instead of waiting for the next scheduled rotation.
-    cash_heavy = state.cash > state.equity * 0.35 and any(
+    cash_heavy = state.cash > state.equity * CASH_HEAVY_RATIO and any(
         symbol not in state.positions for symbol in targets)
 
     if rotation_bar or cash_heavy:
@@ -165,7 +167,7 @@ def on_batch(state, batch):
                 orders.append(order)
 
     orders_sent += len(orders)
-    return orders[:16]
+    return orders[:MAX_ORDERS_PER_BATCH]
 
 
 if __name__ == "__main__":
